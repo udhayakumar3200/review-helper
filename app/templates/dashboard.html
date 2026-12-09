@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ biz.name }} · Reviews</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --page: #f6f6f4; --line: #e4e4e0;
+    --text-primary: #191919; --text-secondary: #666666;
+    --happy: #257de0; --neutral: #a8a8a8; --unhappy: #f47230; --accent: #257de0;
+    --warn-bg: #fff4e5; --crisis-bg: #fde8e8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--page); color: var(--text-primary); }
+  header { background: var(--surface); border-bottom: 1px solid var(--line); padding: 16px 24px; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header .sub { color: var(--text-secondary); }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 16px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; }
+  .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .tile .label { color: var(--text-secondary); font-size: 13px; }
+  .tile .value { font-size: 28px; font-weight: 650; margin-top: 2px; }
+  .tile .delta { font-size: 13px; color: var(--text-secondary); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 550; font-size: 13px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); white-space: nowrap; }
+  .pill.happy { border-color: var(--happy); } .pill.unhappy { border-color: var(--unhappy); }
+  .pill.crisis { background: var(--crisis-bg); border-color: #ec4647; }
+  .muted { color: var(--text-secondary); }
+  .review { border-top: 1px solid var(--line); padding: 12px 0; }
+  .review:first-of-type { border-top: 0; }
+  .reply { background: var(--page); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 240px; flex: 1; }
+  .gaps { background: var(--warn-bg); border-color: #f2c48a; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .chart-box { position: relative; height: 220px; }
+  details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 8px; }
+  ol.fix { margin: 0; padding-left: 20px; } ol.fix li { margin-bottom: 8px; }
+  img.qr { width: 72px; height: 72px; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>{{ biz.name }}</h1><span class="sub">{{ biz.kind|title }}{% if biz.city %} · {{ biz.city }}{% endif %} · last 30 days</span></div>
+  <span class="sub">Chat link code: <b>{{ biz.link_code }}</b></span>
+</header>
+<main>
+  {% if gaps %}
+  <div class="card gaps"><h2>To finish setup</h2><ul>{% for g in gaps %}<li>{{ g }}</li>{% endfor %}</ul></div>
+  {% endif %}
+
+  <div class="tiles">
+    <div class="tile"><div class="label">Average rating</div><div class="value">{{ rc.avg_rating or "–" }}★</div>
+      <div class="delta">before: {{ rc.avg_rating_previous or "–" }}★</div></div>
+    <div class="tile"><div class="label">New reviews</div><div class="value">{{ rc.reviews }}</div>
+      <div class="delta">before: {{ rc.reviews_previous }}</div></div>
+    <div class="tile"><div class="label">Happy · neutral · unhappy</div><div class="value">{{ rc.happy }} · {{ rc.neutral }} · {{ rc.unhappy }}</div></div>
+    <div class="tile"><div class="label">Replied</div><div class="value">{{ rc.reply_rate }}%</div>
+      <div class="delta">{% if rc.avg_reply_hours is not none %}avg {{ rc.avg_reply_hours }} h to reply{% endif %}</div></div>
+    <div class="tile"><div class="label">Review asks · link taps</div><div class="value">{{ rc.requests_sent }} · {{ rc.link_taps }}</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Happy vs unhappy, by week</h2>
+      <div class="legend"><span><i style="background:var(--happy)"></i>Happy</span><span><i style="background:var(--neutral)"></i>Neutral</span><span><i style="background:var(--unhappy)"></i>Unhappy</span></div>
+      <div class="chart-box"><canvas id="sentimentChart" aria-label="Weekly count of happy, neutral and unhappy reviews"></canvas></div>
+      <details><summary>Show as table</summary><table><tr><th>Week of</th><th>Happy</th><th>Neutral</th><th>Unhappy</th></tr>
+        {% for i in range(series.labels|length) %}<tr><td>{{ series.labels[i] }}</td><td>{{ series.happy[i] }}</td><td>{{ series.neutral[i] }}</td><td>{{ series.unhappy[i] }}</td></tr>{% endfor %}</table></details>
+    </div>
+    <div class="card">
+      <h2>Average rating, by week</h2>
+      <div class="chart-box"><canvas id="ratingChart" aria-label="Weekly average star rating"></canvas></div>
+      <details><summary>Show as table</summary><table><tr><th>Week of</th><th>Avg rating</th></tr>
+        {% for i in range(series.labels|length) %}<tr><td>{{ series.labels[i] }}</td><td>{{ series.rating[i] or "–" }}</td></tr>{% endfor %}</table></details>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Fix this first (last 2 weeks)</h2>
+      {% if fix_list %}<ol class="fix">{% for f in fix_list %}
+        <li><b>{{ f.issue|title }}</b>: {{ f.count }} complaints <span class="muted">({{ f.when }})</span><br>{{ f.action }}.</li>
+      {% endfor %}</ol>{% else %}<p class="muted">No repeated complaints. Nice.</p>{% endif %}
+    </div>
+    <div class="card">
+      <h2>What customers talk about (90 days)</h2>
+      <table><tr><th>Praise</th><th></th><th>Complaints</th><th></th></tr>
+        {% for i in range([praise|length, complaints|length]|max) %}
+        <tr><td>{{ praise[i][0] if i < praise|length else "" }}</td><td>{{ praise[i][1] if i < praise|length else "" }}</td>
+            <td>{{ complaints[i][0] if i < complaints|length else "" }}</td><td>{{ complaints[i][1] if i < complaints|length else "" }}</td></tr>
+        {% endfor %}</table>
+    </div>
+    <div class="card">
+      <h2>{% if biz.kind == "restaurant" %}Dishes{% elif biz.kind == "hotel" %}Rooms and services{% else %}Services{% endif %} mentioned</h2>
+      {% if items %}<table><tr><th>Item</th><th>Praised</th><th>Complaints</th></tr>
+        {% for it in items %}<tr><td>{{ it.item }}</td><td>{{ it.praised }}</td><td>{{ it.complaints }}</td></tr>{% endfor %}</table>
+      {% else %}<p class="muted">Add known items (menu, rooms, services) to track them.</p>{% endif %}
+      {% if staff %}<h2 style="margin-top:16px">Staff praised</h2>
+        {% for s in staff %}<div>⭐ <b>{{ s.name }}</b> × {{ s.count }}</div>{% endfor %}{% endif %}
+    </div>
+  </div>
+
+  <div class="card" id="pending">
+    <h2>Waiting for you ({{ pending|length }})</h2>
+    {% for r in pending %}
+    <div class="review">
+      <div><b>{{ r.author_name or "Someone" }}</b> · {{ r.platform|title }} {% if r.rating %}· {{ r.rating }}★{% endif %}
+        <span class="pill {{ r.sentiment }}">{{ r.sentiment }}</span> <span class="pill">{{ r.language }}</span>
+        {% if r.is_crisis %}<span class="pill crisis">urgent: {{ r.crisis_reasons|join(", ") }}</span>{% endif %}
+        {% if r.suspicion_reasons %}<span class="pill">looks suspicious</span>{% endif %}
+      </div>
+      <div>{{ r.text }}</div>
+      <div class="reply"><span class="muted">Suggested reply:</span> {{ r.draft_reply }}</div>
+      {% if r.id in removal %}<details><summary>Looks fake? Text to report it to Google</summary><pre style="white-space:pre-wrap;font:13px/1.4 inherit">{{ removal[r.id] }}</pre></details>{% endif %}
+      <form method="post" action="/dashboard/{{ biz.code }}/reviews/{{ r.id }}" class="actions">
+        <input type="hidden" name="token" value="{{ token }}">
+        <button class="primary" name="action" value="approve">Approve</button>
+        <button name="action" value="skip">Skip</button>
+        <input type="text" name="instruction" placeholder="Or tell me what to change…">
+        <button name="action" value="edit">Rewrite</button>
+      </form>
+    </div>
+    {% else %}<p class="muted">Nothing waiting. 🎉</p>{% endfor %}
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Review links and QR codes</h2>
+      {% if links %}<table><tr><th>QR</th><th>Where</th><th>Taps</th></tr>
+        {% for l in links %}<tr><td><a href="/qr/{{ l.code }}.png" download="{{ l.code }}.png"><img class="qr" src="/qr/{{ l.code }}.png" alt="QR for {{ l.label }}"></a></td>
+          <td>{{ l.label }} <span class="muted">({{ l.kind }})</span><br><span class="muted">{{ l.url }}</span></td><td>{{ l.taps }}</td></tr>{% endfor %}</table>
+      {% else %}<p class="muted">No links yet.</p>{% endif %}
+      <p class="muted">Every link opens the same Google review page for every customer.</p>
+    </div>
+    <div class="card">
+      <h2>Competitor watch</h2>
+      {% if competitors %}<table><tr><th>Name</th><th>Rating</th><th>Reviews</th><th>Their customers complain about</th></tr>
+        {% for c in competitors %}<tr><td>{{ c.name }}</td><td>{{ c.rating or "–" }}</td><td>{{ c.review_count or "–" }}</td>
+          <td>{{ c.complaints|map("first")|join(", ") or "–" }}</td></tr>{% endfor %}</table>
+      {% else %}<p class="muted">No competitors added yet.</p>{% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Recent reviews and comments</h2>
+    <table><tr><th>When</th><th>Who</th><th>Where</th><th>★</th><th>Mood</th><th>Text</th><th>Status</th></tr>
+      {% for r in recent %}<tr><td class="muted" style="white-space:nowrap">{{ r.posted_at.strftime("%d %b") }}</td><td>{{ r.author_name }}</td><td>{{ r.platform }}</td>
+        <td>{{ r.rating or "" }}</td><td>{% if r.is_spam %}<span class="pill">spam</span>{% else %}<span class="pill {{ r.sentiment }}">{{ r.sentiment }}</span>{% endif %}</td>
+        <td>{{ r.text[:140] }}{% if r.text|length > 140 %}…{% endif %}</td><td class="muted">{{ r.status.replace("_", " ") }}</td></tr>{% endfor %}
+    </table>
+  </div>
+</main>
+<script src="/static/chart.umd.js"></script>
+<script>
+  const S = {{ series|tojson }};
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  if (window.Chart) {
+    Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    Chart.defaults.color = css('--text-secondary');
+    const grid = { color: css('--line') };
+    const bar = (label, data, color) => ({ label, data, backgroundColor: color, borderColor: css('--surface'), borderWidth: { top: 2 }, borderRadius: 4, borderSkipped: false, maxBarThickness: 28 });
+    new Chart(document.getElementById('sentimentChart'), {
+      type: 'bar',
+      data: { labels: S.labels, datasets: [bar('Happy', S.happy, css('--happy')), bar('Neutral', S.neutral, css('--neutral')), bar('Unhappy', S.unhappy, css('--unhappy'))] },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+                 scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid } } }
+    });
+    new Chart(document.getElementById('ratingChart'), {
+      type: 'line',
+      data: { labels: S.labels, datasets: [{ label: 'Average rating', data: S.rating, borderColor: css('--accent'), backgroundColor: css('--accent'), borderWidth: 2, pointRadius: 4, spanGaps: true, tension: 0.25 }] },
+      options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false } },
+                 scales: { x: { grid: { display: false } }, y: { min: 1, max: 5, ticks: { stepSize: 1 }, grid } } }
+    });
+  }
+</script>
+</body>
+</html>
